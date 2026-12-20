@@ -32,11 +32,13 @@ const THREE_SOURCES = (window.ROSE_THREE_URLS && window.ROSE_THREE_URLS.length)
 const END_TIME = 30;           // seconds - length of the cinematic sequence
 const REF_ASPECT = 9 / 16;     // camera framing is authored for a 9:16 portrait screen
 
-// Quality presets. "high" keeps the full ~22,000 text particles.
+// Quality presets. "high" keeps ~22,000 text particles; "ultra" doubles it to ~44,000.
 const QUALITY = {
   low:    { label: 'Low',    count: 8000,  maxDpr: 1.0, maxPixels: 0.95e6, msaa: 0, bloom: 0, cell: [256, 32], aniso: 2, scatter: 0.9 },
   medium: { label: 'Medium', count: 14000, maxDpr: 1.5, maxPixels: 2.0e6,  msaa: 2, bloom: 1, cell: [512, 64], aniso: 4, scatter: 1.0 },
-  high:   { label: 'High',   count: 22000, maxDpr: 2.0, maxPixels: 3.6e6,  msaa: 4, bloom: 2, cell: [512, 64], aniso: 8, scatter: 1.0 }
+  high:   { label: 'High',   count: 22000, maxDpr: 2.0, maxPixels: 3.6e6,  msaa: 4, bloom: 2, cell: [512, 64], aniso: 8, scatter: 1.0 },
+  // Ultra doubles the text: smaller phrases, finer petal rows and a sharper silhouette. Same pixel budget as High.
+  ultra:  { label: 'Ultra',  count: 44000, maxDpr: 2.0, maxPixels: 3.6e6,  msaa: 4, bloom: 2, cell: [512, 64], aniso: 8, scatter: 1.0 }
 };
 
 // ---------------------------------------------------------------------------
@@ -290,9 +292,9 @@ const SPECIES = {
     ruffle: [0.008, 0.038], rfreq: [2, 4], vk: 0.42, vp: 2.3, fringe: 0, ffreq: 0, jit: 0.14, lift: [0.30, 0.50], fold: [0.6, 1.2], hwBase: 0.07, rmin: 0.30
   },
   carnation: {       // frilly, fringed, many-layered pom-pom
-    n: 46, whorl: false, len: [0.45, 1.05], lenPow: 0.9, wid: [0.35, 0.80], widPow: 0.8, r0: [0.03, 0.26], y0: [0.14, -0.12], y0Pow: 1.0,
+    n: 66, whorl: false, len: [0.45, 1.05], lenPow: 0.9, wid: [0.32, 0.74], widPow: 0.8, r0: [0.03, 0.26], y0: [0.14, -0.12], y0Pow: 1.0,
     bud0: [0.06, 0.40], budCurl: [1.25, 0.55], open0: [0.10, 1.15], openPow: 1.0, tip: [-0.5, 0.5],
-    ruffle: [0.02, 0.05], rfreq: [3, 6], vk: 0.28, vp: 2.0, fringe: 0.07, ffreq: 38, jit: 0.16, lift: [0.20, 0.40], fold: [0.4, 0.8], hwBase: 0.10, rmin: 0.25
+    ruffle: [0.02, 0.055], rfreq: [3, 7], vk: 0.28, vp: 2.0, fringe: 0.09, ffreq: 62, jit: 0.16, lift: [0.20, 0.40], fold: [0.4, 0.8], hwBase: 0.10, rmin: 0.25
   },
   lily: {            // six pointed, recurved tepals in two whorls
     n: 6, whorl: true, len: [1.0, 1.1], lenPow: 1, wid: [0.52, 0.44], widPow: 1, r0: [0.03, 0.03], y0: [0, 0], y0Pow: 1,
@@ -537,7 +539,7 @@ const BAND_Y = [-0.12, 0.30];                                // gold text band w
 function buildParticles(N, atlas, seed) {
   const rng = mulberry32(seed || 1);
   const buf = new ParticleBuffers(N);
-  const counts = { petal: 0, stem: 0, leaf: 0, band: 0, floater: 0, hero: 0, flowers: BOUQUET.length };
+  const counts = { petal: 0, stem: 0, leaf: 0, band: 0, stamen: 0, floater: 0, hero: 0, flowers: BOUQUET.length };
 
   // shuffled "deck" so every language appears (almost) equally often
   let deck = [], deckPos = 0;
@@ -631,7 +633,8 @@ function buildParticles(N, atlas, seed) {
   const nBand = Math.round(N * 0.014), nBase = Math.round(N * 0.012);
   const nStemsAll = Math.round(N * 0.075), nSprigStem = Math.round(N * 0.020);
   const nSprigLeaf = Math.round(N * 0.115), nBlade = Math.round(N * 0.060);
-  const nPetal = N - nHero - nFloatTarget - nBand - nBase - nStemsAll - nSprigStem - nSprigLeaf - nBlade;
+  const nStamen = Math.round(N * 0.030);                 // filaments and anthers inside lilies and bells
+  const nPetal = N - nHero - nFloatTarget - nBand - nBase - nStemsAll - nSprigStem - nSprigLeaf - nBlade - nStamen;
 
   // ---- flower heads: typeset rows of text on every petal ----------------------------------------
   const flowers = BOUQUET.map((d) => {
@@ -646,7 +649,7 @@ function buildParticles(N, atlas, seed) {
     const xf = (p) => [d.O[0] + d.s * (X[0] * p[0] + Y[0] * p[1] + Z[0] * p[2]), d.O[1] + d.s * (X[1] * p[0] + Y[1] * p[1] + Z[1] * p[2]), d.O[2] + d.s * (X[2] * p[0] + Y[2] * p[1] + Z[2] * p[2])];
     // slender-petalled species get extra particles so their text stays small enough to keep a crisp pointed outline
     const weight = d.sp === 'lily' ? 2.6 : d.sp === 'bell' ? 2.2 : 1;
-    return { ...d, sp, petals, area: area * weight, Y, xf };
+    return { ...d, sp, petals, area: area * weight, X, Y, Z, xf };
   });
   const totalArea = flowers.reduce((a, f) => a + f.area, 0);
   const meanAsp = atlas.aspect.reduce((a, b) => a + b, 0) / atlas.aspect.length;
@@ -691,8 +694,15 @@ function buildParticles(N, atlas, seed) {
             const sRel = clamp(v / petalVMax(p, u), 0, 1);
             const fB = frameAt(fnB, u, v, [1, 0]), fO = frameAt(fnO, u, v, [1, 0]);
             const fluffy = F.sp === SPECIES.carnation || F.sp === SPECIES.rose;
-            const tone = fluffy ? 0.20 + 0.58 * sRel + 0.22 * p.k : 0.15 + 0.85 * Math.pow(sRel, 0.8);
-            const c = ramp(pal, tone + (rng() - 0.5) * 0.16);
+            let tone = fluffy ? 0.20 + 0.58 * sRel + 0.22 * p.k : 0.15 + 0.85 * Math.pow(sRel, 0.8);
+            if (p.tOff === undefined) p.tOff = (rng() - 0.5) * 0.20;                          // every petal gets its own tone so layers separate
+            tone += p.tOff + 0.07 * Math.sin(u * (fluffy ? 26 : 18) + p.ph1);                // plus fine veins running along the petal
+            const edge = Math.max(smooth(0.82, 0.97, Math.abs(u)), smooth(0.90, 1.0, sRel));
+            tone += 0.10 * edge;                                                             // light catches the petal edges
+            if (fluffy) tone += 0.14 * smooth(0.88, 1.0, sRel);                              // pale, light-catching fringe tips
+            else if (Math.abs(u) < 0.09) tone += 0.18;                                       // bright midrib of lily and bell petals
+            let c = ramp(pal, tone + (rng() - 0.5) * 0.16);
+            if (F.sp === SPECIES.lily && sRel < 0.55 && rng() < 0.10) c = mix3(ramp(pal, 0), [0.55, 0.18, 0.16], 0.5);   // lily speckles near the throat
             const ao = fluffy ? lerp(0.55, 1.0, smooth(0, 0.7, sRel)) * lerp(0.70, 1.0, Math.pow(p.k, 0.6)) : lerp(0.60, 1.0, smooth(0, 0.5, sRel));
             emit({
               start: scatterStart(), delay: clamp(F.d0 + (1 - p.k) * 0.10 + rng() * 0.10, 0, 0.9),
@@ -716,6 +726,38 @@ function buildParticles(N, atlas, seed) {
   });
   counts.petal = buf.i;
   const afterPetals = buf.i;
+
+  // ---- stamens: curved filaments tipped with rust-gold anthers inside the lilies and bells (they swing out as the flower opens) ----
+  {
+    const bearers = flowers.filter((F) => F.sp === SPECIES.lily || F.sp === SPECIES.bell);
+    const nFil = bearers.reduce((a, F) => a + (F.sp === SPECIES.lily ? 6 : 3), 0);
+    const perFil = Math.max(8, Math.floor(nStamen / nFil));
+    bearers.forEach((F) => {
+      const lily = F.sp === SPECIES.lily, nf = lily ? 6 : 3;
+      const base = v3add(F.O, v3mul(F.Y, 0.05 * F.s));
+      for (let j = 0; j < nf; j++) {
+        const a = j * TAU / nf + 0.4, R = v3add(v3mul(F.X, Math.cos(a)), v3mul(F.Z, Math.sin(a)));
+        const lenO = lily ? 0.95 : 0.70, spread = lily ? 0.32 : 0.12;
+        const tipO = v3add(F.O, v3mul(v3add(v3mul(F.Y, lenO), v3mul(R, spread)), F.s));
+        const tipB = v3add(F.O, v3mul(v3add(v3mul(F.Y, lenO * 0.62), v3mul(R, 0.02)), F.s));
+        const mk = (tip) => makeStem(base, v3add(base, v3mul(F.Y, 0.35 * F.s)), v3sub(tip, v3mul(F.Y, 0.25 * F.s)), tip, 0.010, 0.008, 0.028);
+        const sB = mk(tipB), sO = mk(tipO), kl = bloomK(F.bs + 0.05);
+        for (let n = 0; n < perFil; n++) {
+          const anther = n >= perFil * 0.72;
+          const f = anther ? 0.90 + rng() * 0.10 : rng() * 0.88, ang = rng() * TAU;
+          const fB = sB.frameAt(f, ang), fO = sO.frameAt(f, ang);
+          const qB = quatFromBasis(fB.T, v3cross(fB.N, fB.T), fB.N), qO = quatFromBasis(fO.T, v3cross(fO.N, fO.T), fO.N);
+          emit({
+            start: scatterStart(), delay: clamp(F.d0 + 0.15 + rng() * 0.10, 0, 0.9), pB: fB.P, pO: fO.P, h: anther ? 0.026 : 0.012, qB, qO,
+            col: anther ? mix3([0.78, 0.33, 0.10], [0.95, 0.55, 0.15], rng()) : mix3([0.85, 0.92, 0.62], [1.0, 1.0, 0.85], rng() * 0.5),
+            ao: 0.95, kind: 3, bill: 0, k: kl
+          });
+        }
+      }
+    });
+    counts.stamen = buf.i - afterPetals;
+  }
+
 
   // ---- stems: one per flower, all converging at the band ------------------------------------------
   const stems = flowers.map((F) => {
@@ -748,7 +790,7 @@ function buildParticles(N, atlas, seed) {
       sample: () => { for (;;) { const u = rng() * 2 - 1, s = 0.03 + rng() * 0.94; if (rng() < leafProfile(s)) return [u, s, [0, 1]]; } }   // text runs along the blade
     });
   });
-  counts.stem = buf.i - afterPetals;
+  counts.stem = buf.i - afterPetals - counts.stamen;
 
   // ---- fern-like sprigs with small veined leaves fanning out below the flowers ----------------------
   const nSprigs = 9, leavesPerSprig = 8;
@@ -769,7 +811,7 @@ function buildParticles(N, atlas, seed) {
       emitLeaf(L, Math.floor(nSprigLeaf / (nSprigs * leavesPerSprig)), { bs: 0.30, d0: 0.45 + rng() * 0.3, maxH: 0.03, veins: true, sample: veinedLeafSampler });
     }
   }
-  counts.leaf = buf.i - afterPetals - counts.stem;
+  counts.leaf = buf.i - afterPetals - counts.stamen - counts.stem;
 
   // ---- gold text band that holds the stems together ----------------------------------------------
   {
@@ -1434,9 +1476,11 @@ function setStaticText() {
   ui.langMax.textContent = '/ ' + LANG_COUNT;
   ui.caption.textContent = `POV: I wrote \u201CI love you\u201D ${fmt(total)} times\u2026 in ${LANG_COUNT} languages.`;
   const q = QUALITY[S.quality];
-  ui.qNote.textContent = S.quality === 'high'
-    ? `High draws all ${fmt(q.count)} text particles. If playback stutters, choose Medium or Low.`
-    : `${q.label} draws ${fmt(q.count)} text particles instead of ${fmt(QUALITY.high.count)}. Choose High for the full composition.`;
+  ui.qNote.textContent = S.quality === 'ultra'
+    ? `Ultra doubles the text to ${fmt(q.count)} particles for finer petals. If playback stutters, choose High (${fmt(QUALITY.high.count)}).`
+    : S.quality === 'high'
+      ? `High draws ${fmt(q.count)} text particles. Ultra doubles it for finer petal detail; Medium and Low are lighter.`
+      : `${q.label} draws ${fmt(q.count)} text particles instead of ${fmt(QUALITY.ultra.count)}. Choose Ultra for the finest detail.`;
   document.querySelectorAll('[data-q]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.q === S.quality)));
   hudLast = { cnt: -1, lang: -1, cap: -1, quote: -1 };
 }
@@ -1480,7 +1524,7 @@ function toggleFullscreen() {
 async function setQuality(key) {
   if (S.busy || !QUALITY[key]) return;
   S.busy = true;
-  try { localStorage.setItem('rose.quality', key); } catch (e) { /* storage may be blocked */ }
+  try { localStorage.setItem('rose.quality.v3', key); } catch (e) { /* storage may be blocked */ }
   setStatus(`Writing ${fmt(QUALITY[key].count)} expressions of love\u2026`);
   await new Promise((r) => setTimeout(r, 30));
   disposeWorld();
@@ -1498,7 +1542,7 @@ async function setQuality(key) {
 }
 function hideToast() { ui.toast.hidden = true; }
 function maybeSuggestLower(fps) {
-  const order = ['high', 'medium', 'low'];
+  const order = ['ultra', 'high', 'medium', 'low'];
   const next = order[order.indexOf(S.quality) + 1];
   if (!next || S.askedQuality[S.quality]) return;
   S.askedQuality[S.quality] = true;
@@ -1650,10 +1694,10 @@ async function main() {
   S.atmo = buildAtmosphere();
   S.stars = buildStars();
 
-  let startQ = 'high';
+  let startQ = 'ultra';
   try {
     const url = new URLSearchParams(location.search).get('q');
-    const saved = localStorage.getItem('rose.quality');
+    const saved = localStorage.getItem('rose.quality.v3');
     if (QUALITY[url]) startQ = url; else if (QUALITY[saved]) startQ = saved;
   } catch (e) { /* ignore */ }
 
