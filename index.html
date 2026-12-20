@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>I love you × 117 languages — a bouquet made of text</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#030303">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="A three-dimensional bouquet of carnations, lilies and bell-flowers built from 22,000 tiny expressions of “I love you” written in 117 languages. Generative art in Three.js.">
+
+  <!-- Fonts: Cormorant Garamond for the text particles, Space Grotesk for the counters, Noto Sans families for
+       the scripts that need them. Only the pieces actually used are downloaded. If this request fails, the
+       experience still runs with the fonts built into the device. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,500&amp;family=Space+Grotesk:wght@500&amp;family=Noto+Sans:wght@500&amp;family=Noto+Naskh+Arabic:wght@600&amp;family=Noto+Sans+Hebrew:wght@500&amp;family=Noto+Sans+Devanagari:wght@500&amp;family=Noto+Sans+Bengali:wght@500&amp;family=Noto+Sans+Gujarati:wght@500&amp;family=Noto+Sans+Gurmukhi:wght@500&amp;family=Noto+Sans+Oriya:wght@500&amp;family=Noto+Sans+Tamil:wght@500&amp;family=Noto+Sans+Telugu:wght@500&amp;family=Noto+Sans+Kannada:wght@500&amp;family=Noto+Sans+Malayalam:wght@500&amp;family=Noto+Sans+Sinhala:wght@500&amp;family=Noto+Sans+Thai:wght@500&amp;family=Noto+Sans+Lao:wght@500&amp;family=Noto+Sans+Khmer:wght@500&amp;family=Noto+Sans+Myanmar:wght@500&amp;family=Noto+Sans+Ethiopic:wght@500&amp;family=Noto+Sans+Georgian:wght@500&amp;family=Noto+Sans+Armenian:wght@500&amp;display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="stage" aria-label="A three-dimensional bouquet of flowers made of the words I love you in 117 languages" role="img"></canvas>
+  <div class="vignette" aria-hidden="true"></div>
+
+  <header class="hud" aria-label="Counters">
+    <div class="stat">
+      <span class="label">TEXT PARTICLES</span>
+      <span class="value"><b id="cnt">0</b><i id="cntMax">/ 22,000</i></span>
+    </div>
+    <div class="stat">
+      <span class="label">LANGUAGES</span>
+      <span class="value"><b id="lang">0</b><i id="langMax">/ 117</i></span>
+    </div>
+  </header>
+
+  <p class="hint" id="hint">Drag to orbit &nbsp;·&nbsp; pinch to zoom &nbsp;·&nbsp; double-tap to reset</p>
+
+
+
+
+
+  <div class="dock">
+  <div class="toast" id="toast" hidden role="status">
+    <p id="toastText"></p>
+    <div class="toast-actions">
+      <button type="button" id="toastYes">Switch</button>
+      <button type="button" id="toastNo" class="ghost">Keep current</button>
+    </div>
+  </div>
+  <section class="panel" id="panel" hidden aria-label="Settings">
+    <div class="row">
+      <span class="row-label">Particle density</span>
+      <div class="seg" role="radiogroup" aria-label="Particle density">
+        <button type="button" role="radio" data-q="low" aria-checked="false">Low<small>8,000</small></button>
+        <button type="button" role="radio" data-q="medium" aria-checked="false">Medium<small>14,000</small></button>
+        <button type="button" role="radio" data-q="high" aria-checked="true">High<small>22,000</small></button>
+      </div>
+    </div>
+    <div class="row">
+      <label class="row-label" for="zoom">Zoom</label>
+      <input id="zoom" type="range" min="0" max="100" value="50" step="1">
+    </div>
+    <p class="note" id="qNote"></p>
+  </section>
+  <nav class="controls" id="controls" aria-label="Playback controls">
+    <button type="button" id="btnReplay" title="Replay" aria-label="Replay">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v4.5h4.5"/></svg>
+    </button>
+    <button type="button" id="btnPlay" title="Pause" aria-label="Pause" aria-pressed="false">
+      <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>
+      <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
+    </button>
+    <button type="button" id="btnCam" title="Cinematic camera" aria-label="Cinematic camera" aria-pressed="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="9" ry="3.6"/><ellipse cx="12" cy="12" rx="3.6" ry="9"/><circle cx="12" cy="12" r="1.4"/></svg>
+    </button>
+    <button type="button" id="btnFs" title="Fullscreen" aria-label="Fullscreen">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+    </button>
+    <button type="button" id="btnSet" title="Settings" aria-label="Settings" aria-expanded="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+    </button>
+  </nav>
+  <footer class="captions">
+    <p class="caption" id="caption">POV: I wrote “I love you” 22,000 times… in 117 languages.</p>
+    <p class="quote" id="quote">Love has no language, yet every language knows how to express it.</p>
+  </footer>
+  </div>
+
+  <div class="status" id="status" role="status" aria-live="polite">
+    <div class="status-inner">
+      <span class="pulse" aria-hidden="true"></span>
+      <p id="statusText">Loading…</p>
+    </div>
+  </div>
+  <noscript><div class="status"><div class="status-inner"><p>This experience needs JavaScript.</p></div></div></noscript>
+
+  <script type="module" src="script.js"></script>
+
+  <!-- Safety net: if the module never reports ready (blocked CDN, very old browser), say so instead of staying blank. -->
+  <script>
+    (function () {
+      function show(msg) {
+        var t = document.getElementById('statusText'), s = document.getElementById('status');
+        if (t && s && !window.__roseReady) { t.textContent = msg; s.classList.remove('hidden'); s.classList.add('error'); }
+      }
+      window.addEventListener('error', function (e) {
+        if (e && e.target && e.target.tagName === 'SCRIPT') show('A script failed to load. Check your connection and reload.');
+      }, true);
+      setTimeout(function () {
+        show('Still loading… this can take a moment on a slow connection. If nothing appears, reload the page. This experience needs a recent browser with WebGL.');
+      }, 20000);
+      if (!('noModule' in HTMLScriptElement.prototype)) show('This browser is too old to run the experience. Please update your browser.');
+    })();
+  </script>
+</body>
+</html>
