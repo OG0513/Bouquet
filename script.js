@@ -292,9 +292,9 @@ const SPECIES = {
     ruffle: [0.008, 0.038], rfreq: [2, 4], vk: 0.42, vp: 2.3, fringe: 0, ffreq: 0, jit: 0.14, lift: [0.30, 0.50], fold: [0.6, 1.2], hwBase: 0.07, rmin: 0.30
   },
   carnation: {       // frilly, fringed, many-layered pom-pom
-    n: 66, whorl: false, len: [0.45, 1.05], lenPow: 0.9, wid: [0.32, 0.74], widPow: 0.8, r0: [0.03, 0.26], y0: [0.14, -0.12], y0Pow: 1.0,
-    bud0: [0.06, 0.40], budCurl: [1.25, 0.55], open0: [0.10, 1.15], openPow: 1.0, tip: [-0.5, 0.5],
-    ruffle: [0.02, 0.055], rfreq: [3, 7], vk: 0.28, vp: 2.0, fringe: 0.09, ffreq: 62, jit: 0.16, lift: [0.20, 0.40], fold: [0.4, 0.8], hwBase: 0.10, rmin: 0.25
+    n: 24, whorl: false, len: [0.50, 1.12], lenPow: 0.9, wid: [0.58, 1.12], widPow: 0.8, r0: [0.03, 0.26], y0: [0.14, -0.12], y0Pow: 1.0,
+    bud0: [0.06, 0.40], budCurl: [1.25, 0.55], open0: [0.10, 1.15], openPow: 1.0, tip: [-1.25, 0.5],     // inner petals curl over the centre so the head has no hole
+    ruffle: [0.02, 0.05], rfreq: [3, 6], vk: 0.30, vp: 2.0, fringe: 0.06, ffreq: 34, jit: 0.16, lift: [0.20, 0.40], fold: [0.4, 0.8], hwBase: 0.10, rmin: 0.25
   },
   lily: {            // six pointed, recurved tepals in two whorls
     n: 6, whorl: true, len: [1.0, 1.1], lenPow: 1, wid: [0.52, 0.44], widPow: 1, r0: [0.03, 0.03], y0: [0, 0], y0Pow: 1,
@@ -666,7 +666,7 @@ function buildParticles(N, atlas, seed) {
     const countAt = (h) => {                                 // how many phrases fit on this flower at local text height h
       let n = 0;
       for (const p of F.petals) {
-        const hv = h * 0.88 / p.len;
+        const hv = h * 1.06 / p.len;
         for (let v = hv * 0.6; v < 1.0; v += hv) {
           const W = rowExtent(p, v), wd = W.xR - W.xL;
           if (wd > 0.05) n += Math.max(0, Math.floor(wd / (h * meanAsp * 1.02)));
@@ -681,7 +681,7 @@ function buildParticles(N, atlas, seed) {
       const first = buf.i;
       F.petals.forEach((p) => {
         const fnB = (u, v) => F.xf(petalEvalV(p, u, v, 0)), fnO = (u, v) => F.xf(petalEvalV(p, u, v, 1));
-        const hv = hLoc * 0.88 / p.len, kl = bloomK(F.bs + (1 - p.k) * 0.06);
+        const hv = hLoc * 1.06 / p.len, kl = bloomK(F.bs + (1 - p.k) * 0.06);
         for (let v = hv * (0.45 + rng() * 0.3); v < 1.0; v += hv) {
           const r = rowExtent(p, v);
           if (r.xR - r.xL < 0.05) continue;
@@ -695,15 +695,15 @@ function buildParticles(N, atlas, seed) {
             const fB = frameAt(fnB, u, v, [1, 0]), fO = frameAt(fnO, u, v, [1, 0]);
             const fluffy = F.sp === SPECIES.carnation || F.sp === SPECIES.rose;
             let tone = fluffy ? 0.20 + 0.58 * sRel + 0.22 * p.k : 0.15 + 0.85 * Math.pow(sRel, 0.8);
-            if (p.tOff === undefined) p.tOff = (rng() - 0.5) * 0.20;                          // every petal gets its own tone so layers separate
+            if (p.tOff === undefined) p.tOff = (rng() - 0.5) * 0.24 + ((Math.floor(p.k * 6) % 2) ? 0.10 : -0.08);   // alternate rings are a shade apart                          // every petal gets its own tone so layers separate
             tone += p.tOff + 0.07 * Math.sin(u * (fluffy ? 26 : 18) + p.ph1);                // plus fine veins running along the petal
             const edge = Math.max(smooth(0.82, 0.97, Math.abs(u)), smooth(0.90, 1.0, sRel));
-            tone += 0.10 * edge;                                                             // light catches the petal edges
+            tone += 0.05 * edge;
             if (fluffy) tone += 0.14 * smooth(0.88, 1.0, sRel);                              // pale, light-catching fringe tips
             else if (Math.abs(u) < 0.09) tone += 0.18;                                       // bright midrib of lily and bell petals
             let c = ramp(pal, tone + (rng() - 0.5) * 0.16);
             if (F.sp === SPECIES.lily && sRel < 0.55 && rng() < 0.10) c = mix3(ramp(pal, 0), [0.55, 0.18, 0.16], 0.5);   // lily speckles near the throat
-            const ao = fluffy ? lerp(0.55, 1.0, smooth(0, 0.7, sRel)) * lerp(0.70, 1.0, Math.pow(p.k, 0.6)) : lerp(0.60, 1.0, smooth(0, 0.5, sRel));
+            const ao = fluffy ? lerp(0.30, 1.0, smooth(0, 0.6, sRel)) * lerp(0.62, 1.0, Math.pow(p.k, 0.6)) : lerp(0.45, 1.0, smooth(0, 0.5, sRel));   // dark where a petal tucks under the one in front
             emit({
               start: scatterStart(), delay: clamp(F.d0 + (1 - p.k) * 0.10 + rng() * 0.10, 0, 0.9),
               pB: fB.P, pO: fO.P, h: hq * F.s,
@@ -711,6 +711,30 @@ function buildParticles(N, atlas, seed) {
               col: c, ao, kind: 0, bill: 0, k: kl
             });
           }
+        }
+      });
+      // bright outline: a row of text following the rim of every petal, so each petal reads as its own shape
+      F.petals.forEach((p) => {
+        const fnB = (u, v) => F.xf(petalEvalV(p, u, v, 0)), fnO = (u, v) => F.xf(petalEvalV(p, u, v, 1));
+        const kl = bloomK(F.bs + (1 - p.k) * 0.06), rimTone = F.pal === 'white' ? 0.02 : 0.93;
+        let uu = -0.93;
+        while (uu < 0.93) {
+          const asp = peekAspect(), hq = hLoc * 1.0, w = hq * asp;
+          const vm = petalVMax(p, uu), slope = (petalVMax(p, uu + 0.02) - petalVMax(p, uu - 0.02)) / 0.04;
+          const v0 = vm * 0.965, hw = Math.max(petalHW(p, v0), 0.04);
+          const step = Math.hypot(hw, p.len * slope);                 // world length of the rim per unit u
+          const du = Math.max(0.01, w / step);
+          const uc = clamp(uu + du / 2, -0.95, 0.95);
+          uu += du * 1.04;
+          const v = petalVMax(p, uc) * 0.965, dir = [Math.max(petalHW(p, v), 0.04), p.len * slope];
+          const fB = frameAt(fnB, uc, v, dir), fO = frameAt(fnO, uc, v, dir);
+          const off = v3mul(fO.N, 0.006 * F.s);                       // sit just above the last row of text
+          emit({
+            start: scatterStart(), delay: clamp(F.d0 + (1 - p.k) * 0.10 + rng() * 0.10, 0, 0.9),
+            pB: v3add(fB.P, v3mul(fB.N, 0.006 * F.s)), pO: v3add(fO.P, off), h: hq * F.s,
+            qB: quatFromBasis(fB.T, fB.B, fB.N), qO: quatFromBasis(fO.T, fO.B, fO.N),
+            col: mix3(ramp(FLOWER_PAL[F.pal], rimTone + (rng() - 0.5) * 0.08), F.pal === 'white' ? [0.85, 0.62, 0.72] : [1, 0.96, 0.92], F.pal === 'white' ? 0.35 : 0.14), ao: 1.0, kind: 0, bill: 0, k: kl
+          });
         }
       });
       return buf.i - first;
@@ -935,8 +959,10 @@ uniform float uScatter;  // size multiplier of the scattered text
 uniform vec4  uCamQ;     // camera orientation (for camera-facing text)
 
 varying vec2 vUv;
+varying vec2 vQ;
 varying vec3 vColor;
 varying float vAlpha;
+varying float vBack;
 
 vec3 qrot(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
 float ease5(float x) { x = clamp(x, 0.0, 1.0); return x * x * x * (x * (x * 6.0 - 15.0) + 10.0); }
@@ -997,7 +1023,7 @@ void main() {
     q = normalize(mix(qc, qs, smoothstep(0.55, 0.97, e)));      // stay camera-facing (readable) in flight, settle on arrival
     // text seen at a grazing angle turns into a hairline: lean it slightly toward the camera (continuous, no popping)
     float fc = abs(dot(nrm, normalize(cameraPosition - pos)));
-    float graze = (1.0 - smoothstep(0.04, 0.40, fc)) * 0.55 * smoothstep(0.5, 1.0, e);
+    float graze = (1.0 - smoothstep(0.04, 0.40, fc)) * (kind < 0.5 ? 0.25 : 0.55) * smoothstep(0.5, 1.0, e);
     if (dot(qc, q) < 0.0) qc = -qc;
     q = normalize(mix(q, qc, graze));
     stretch = 1.0 + min(abs(vx) * 0.20, 1.0) * (1.0 - e);
@@ -1010,6 +1036,8 @@ void main() {
   vec4 mv = viewMatrix * vec4(world, 1.0);
   gl_Position = projectionMatrix * mv;
   vUv = mix(aUV.xy, aUV.zw, position.xy + 0.5);
+  vQ = position.xy + 0.5;
+  vBack = (kind < 0.5 && !floater) ? 0.94 : 0.0;     // petals are opaque sheets with text on them, so front petals hide the ones behind
 
   // lighting: inner face of a petal is pale, the back is deeper; soft key light + rim; depth fog
   vec3 V = normalize(cameraPosition - pos);
@@ -1035,16 +1063,22 @@ const TEXT_FRAG = /* glsl */`
 uniform sampler2D uMap;
 uniform float uBias;
 varying vec2 vUv;
+varying vec2 vQ;
 varying vec3 vColor;
 varying float vAlpha;
+varying float vBack;
 void main() {
-  float a = clamp(texture2D(uMap, vUv, uBias).a * 1.3, 0.0, 1.0) * vAlpha;
+  float ta = clamp(texture2D(uMap, vUv, uBias).a * 1.3, 0.0, 1.0);
+  // petals: a deeper-toned sheet (feathered at the quad edge) carries bright text, giving solid, readable petal surfaces
+  float sheet = vBack * smoothstep(0.0, 0.18, min(vQ.y, 1.0 - vQ.y)) * smoothstep(0.0, 0.04, min(vQ.x, 1.0 - vQ.x));
+  float a = max(ta, sheet) * vAlpha;
+  vec3 col = clamp(mix(vColor * (vBack > 0.5 ? 0.72 : 0.46), vColor * (vBack > 0.5 ? 1.10 : 1.0), ta), 0.0, 1.0);   // petals: solid tone with the text printed on it
   #if A2C
     if (a < 0.02) discard;
-    gl_FragColor = vec4(vColor, a);
+    gl_FragColor = vec4(col, a);
   #else
     if (a < 0.42) discard;
-    gl_FragColor = vec4(vColor, 1.0);
+    gl_FragColor = vec4(col, 1.0);
   #endif
 }`;
 
@@ -1186,7 +1220,7 @@ async function loadThree() {
 
 const S = {                                   // application state
   quality: 'high', T: 0, clock: 0, playing: true, ended: false, autoCam: true,
-  off: { az: 0, el: 0, zoom: 1 }, lastTouch: 0, idleUI: false,
+  off: { az: 0, el: 0, zoom: 1, ty: 0 }, lastTouch: 0, idleUI: false,
   world: null, post: null, stars: null, atmo: null, atlasCache: null,
   fpsAcc: 0, fpsN: 0, fpsTimer: 0, fpsLow: 0, askedQuality: {},
   w: 1, h: 1, dpr: 1, aspect: 1, busy: false
@@ -1412,7 +1446,7 @@ function updateCamera(dt) {
   const desAz = src[0] + S.off.az + sway + Math.sin(S.clock * 0.31) * 0.012;
   const desEl = clamp(src[1] + S.off.el + Math.cos(S.clock * 0.23) * 0.008, -0.35, 1.5);
   const desDist = Math.max(0.35, src[2] * distScale * S.off.zoom);
-  const desTy = src[3];
+  const desTy = src[3] + S.off.ty;
   const k = camPose.init ? 1 - Math.exp(-dt * 7) : 1;
   camPose.init = true;
   camPose.az += (desAz - camPose.az) * k; camPose.el += (desEl - camPose.el) * k;
@@ -1729,7 +1763,7 @@ async function main() {
   // small public API (handy for debugging / automated tests)
   window.RoseArt = {
     seek(t) { S.T = clamp(t, 0, END_TIME); S.ended = S.T >= END_TIME; S.clock = Math.max(S.clock, t); camPose.init = false; },
-    view(az, el, zoom) { S.off.az = az; S.off.el = el; S.off.zoom = zoom; camPose.init = false; },
+    view(az, el, zoom, ty) { S.off.az = az; S.off.el = el; S.off.zoom = zoom; S.off.ty = ty || 0; camPose.init = false; },
     pause() { setPlaying(false); }, play() { setPlaying(true); }, replay, setQuality,
     renderNow() { const dt = 0.016; updateCamera(dt); updateUniforms(); updateHUD(); renderFrame(); },
     info() { return { quality: S.quality, particles: S.world.count, counts: S.world.counts, languages: LANG_COUNT, T: S.T, dpr: S.dpr }; }
